@@ -1,5 +1,7 @@
 # Halden & Co. — data platform + AI assistant, end to end
 
+[![CI: every data check and test passing](https://github.com/BrightvaneLabs/demo/actions/workflows/ci.yml/badge.svg)](https://github.com/BrightvaneLabs/demo/actions/workflows/ci.yml)
+
 > **A Brightvane demo.** Halden & Co. is a fictional online home-goods retailer, and every number in this project is generated.
 > It is not a client project. It is a small but complete example of how we build data and AI systems — and you can run all of it on a laptop in about two minutes, for free.
 
