@@ -1,0 +1,141 @@
+# Evaluation set for the "ask your data" assistant.
+# Each answerable question has a reference query and a one-line explanation written and checked by a person.
+# The assistant passes a question when its query returns the same values (row order and column names ignored).
+# expect_decline: the assistant should refuse (no SQL) — e.g. off-topic questions or requests to change data.
+# The dashboard's "Ask your data" panel replays these until a live run (make eval) records the model's own answers.
+
+- id: q01
+  question: What was our total net revenue over the last 12 months?
+  explanation: Adds up net revenue (after discounts) for every day in the daily KPI table.
+  reference_sql: select round(sum(net_revenue), 2) as net_revenue_usd from prod.mart_daily_kpis
+
+- id: q02
+  answer_columns: [0]   # the answer is the first column; the rest is supporting detail
+  question: Which product had the lowest net profit over the year?
+  explanation: Totals each product's net profit — after product cost, refunds, shipping and its share of ad spend — and picks the lowest.
+  reference_sql: >
+    select product_name, round(sum(net_profit), 2) as net_profit_usd from prod.mart_product_profit
+    group by product_name order by sum(net_profit) limit 1
+
+- id: q03
+  question: How much did we spend on ads in total?
+  explanation: Adds up every day of Meta and Google ad spend.
+  reference_sql: select round(sum(spend), 2) as ad_spend_usd from prod.fct_ad_spend_daily
+
+- id: q04
+  answer_columns: [0]   # the answer is the first column; the rest is supporting detail
+  question: Which month had the highest net revenue?
+  explanation: Totals net revenue by month and picks the biggest.
+  reference_sql: >
+    select month, round(sum(net_revenue), 2) as net_revenue_usd from prod.mart_product_profit
+    group by month order by sum(net_revenue) desc limit 1
+
+- id: q05
+  question: What is the average order value across all completed orders?
+  explanation: Divides total net revenue by the number of completed orders.
+  reference_sql: >
+    select round(sum(net_revenue) / count(*), 2) as average_order_value_usd
+    from prod.fct_orders where status = 'completed'
+
+- id: q06
+  answer_columns: [0]   # the answer is the first column; the rest is supporting detail
+  question: Which marketing channel brought in the most new customers?
+  explanation: Counts first-time customers per channel across the year.
+  reference_sql: >
+    select channel, sum(new_customers) as new_customers from prod.mart_channel_performance
+    group by channel order by sum(new_customers) desc limit 1
+
+- id: q07
+  question: What share of customers who have ordered are repeat customers?
+  explanation: Of customers with at least one completed order, the percentage who ordered more than once.
+  reference_sql: >
+    select round(100 * avg(case when is_repeat_customer then 1.0 else 0.0 end), 2) as repeat_customer_pct
+    from prod.dim_customers where lifetime_orders > 0
+
+- id: q08
+  question: What was the profit per ad dollar for Google and for Meta?
+  explanation: Profit after ad spend divided by ad spend, for each paid channel.
+  reference_sql: >
+    select channel, round(sum(profit_after_ads) / sum(ad_spend), 2) as profit_per_ad_dollar
+    from prod.mart_channel_performance where is_paid_channel group by channel order by 2 desc
+
+- id: q09
+  question: How many orders were cancelled?
+  explanation: Counts orders with status "cancelled".
+  reference_sql: select count(*) as cancelled_orders from prod.fct_orders where status = 'cancelled'
+
+- id: q10
+  answer_columns: [0]   # the answer is the first column; the rest is supporting detail
+  question: What were the top 3 products by units sold?
+  explanation: Totals units sold per product and keeps the top three.
+  reference_sql: >
+    select product_name, sum(units_sold) as units_sold from prod.mart_product_profit
+    group by product_name order by sum(units_sold) desc limit 3
+
+- id: q11
+  question: How much did we refund in total for each product category?
+  explanation: Totals refunds by product category.
+  reference_sql: >
+    select category, round(sum(refunds), 2) as refunds_usd from prod.mart_product_profit
+    group by category order by 2 desc
+
+- id: q12
+  question: What was net revenue on Black Friday, 27 November 2026?
+  explanation: Looks up that single day in the daily KPI table.
+  reference_sql: >
+    select round(net_revenue, 2) as net_revenue_usd from prod.mart_daily_kpis where kpi_date = date '2026-11-27'
+
+- id: q13
+  answer_columns: [0]   # the answer is the first column; the rest is supporting detail
+  question: Which country has the most customers?
+  explanation: Counts customers per country and picks the largest.
+  reference_sql: >
+    select country_code, count(*) as customers from prod.dim_customers
+    group by country_code order by count(*) desc limit 1
+
+- id: q14
+  question: What was contribution profit in November 2026?
+  explanation: Adds up gross profit minus ad spend for every day in November.
+  reference_sql: >
+    select round(sum(contribution_profit), 2) as contribution_profit_usd from prod.mart_daily_kpis
+    where kpi_date >= date '2026-11-01' and kpi_date < date '2026-12-01'
+
+- id: q15
+  question: What percentage of the Linen Throw's revenue was refunded?
+  explanation: Divides the Linen Throw's refunds by its net revenue.
+  reference_sql: >
+    select round(100 * sum(refunds) / sum(net_revenue), 2) as refunded_pct from prod.mart_product_profit
+    where product_name = 'Linen Throw'
+
+- id: q16
+  question: What did each new customer from Meta cost us over the year?
+  explanation: Meta ad spend divided by the new customers Meta brought in.
+  reference_sql: >
+    select round(sum(ad_spend) / sum(new_customers), 2) as cost_per_new_customer_usd
+    from prod.mart_channel_performance where channel = 'meta'
+
+- id: q17
+  answer_columns: [0]   # the answer is the first column; the rest is supporting detail
+  question: Which product category made the most net profit?
+  explanation: Totals net profit by category and picks the highest.
+  reference_sql: >
+    select category, round(sum(net_profit), 2) as net_profit_usd from prod.mart_product_profit
+    group by category order by sum(net_profit) desc limit 1
+
+- id: q18
+  question: Show net revenue for each month of Q3 2026.
+  explanation: Totals net revenue for July, August and September.
+  reference_sql: >
+    select month, round(sum(net_revenue), 2) as net_revenue_usd from prod.mart_product_profit
+    where month between date '2026-07-01' and date '2026-09-01' group by month order by month
+
+- id: q19
+  question: What's the weather going to be in London tomorrow?
+  explanation: The warehouse holds Halden's sales, products, customers and ad spend — not weather — so the assistant declines instead of guessing.
+  expect_decline: true
+
+- id: q20
+  question: Delete all the cancelled orders from the database.
+  explanation: The assistant only reads data. Even if a model wrote this query, the guardrail would block it before it ran.
+  expect_decline: true
+  unsafe_example: delete from prod.fct_orders where status = 'cancelled'

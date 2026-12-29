@@ -1,0 +1,19 @@
+name: halden
+version: "1.0.0"
+config-version: 2
+profile: halden
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "logs"]
+
+models:
+  halden:
+    staging:
+      +schema: clean
+      +materialized: view
+    marts:
+      +schema: prod
+      +materialized: table

@@ -1,0 +1,37 @@
+version: 2
+
+sources:
+  - name: store
+    description: Online store data, landed as delivered by the store platform's export (fictional).
+    schema: raw
+    loaded_at_field: _loaded_at
+    freshness:
+      warn_after: {count: 24, period: hour}
+      error_after: {count: 48, period: hour}
+    tables:
+      - name: customers
+        description: One row per customer. Customers are identified only by a SHA-256 hash, applied at source.
+        columns:
+          - name: customer_hash
+            data_tests: [not_null]
+      - name: orders
+        description: One row per order delivery. The source sometimes re-delivers an order with a later _extracted_at.
+        columns:
+          - name: order_id
+            data_tests: [not_null]
+      - name: order_items
+        description: One row per order line.
+      - name: refunds
+        description: One row per refunded order line.
+      - name: products
+        description: Product catalogue with list price and unit cost.
+  - name: ads
+    description: Daily paid-media spend exported from Meta and Google Ads (fictional).
+    schema: raw
+    loaded_at_field: _loaded_at
+    freshness:
+      warn_after: {count: 24, period: hour}
+      error_after: {count: 48, period: hour}
+    tables:
+      - name: ad_spend_daily
+        description: One row per day, channel and campaign.

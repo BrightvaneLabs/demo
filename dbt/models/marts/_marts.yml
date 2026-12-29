@@ -1,0 +1,281 @@
+version: 2
+
+models:
+  - name: dim_products
+    description: One row per product in the catalogue.
+    columns:
+      - name: product_sk
+        description: Surrogate key (md5 of product_id). Primary key.
+        data_tests: [unique, not_null]
+      - name: product_id
+        description: Store product identifier.
+        data_tests: [unique, not_null]
+      - name: product_name
+        description: Product name.
+      - name: category
+        description: Product category (Kitchen, Bath, Living, Outdoor, Gifts).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Kitchen', 'Bath', 'Living', 'Outdoor', 'Gifts']
+      - name: list_price
+        description: Standard selling price in USD.
+      - name: unit_cost
+        description: Cost of one unit in USD.
+      - name: launched_on
+        description: Date the product went on sale.
+
+  - name: dim_customers
+    description: One row per customer, with lifetime order statistics from completed orders. No personal data — customers are identified by a hash.
+    columns:
+      - name: customer_sk
+        description: Surrogate key (md5 of customer_hash). Primary key.
+        data_tests: [unique, not_null]
+      - name: customer_hash
+        description: SHA-256 hash of the customer identifier, applied at source.
+        data_tests: [unique, not_null]
+      - name: signed_up_at
+        description: When the customer created their account.
+      - name: country_code
+        description: ISO 3166-1 alpha-2 country code.
+      - name: acquisition_channel
+        description: Channel that first brought the customer in.
+      - name: first_order_at
+        description: Time of the customer's first completed order.
+      - name: last_order_at
+        description: Time of the customer's most recent completed order.
+      - name: lifetime_orders
+        description: Number of completed orders.
+      - name: lifetime_net_revenue
+        description: Net revenue across all completed orders, in USD.
+      - name: is_repeat_customer
+        description: True when the customer has more than one completed order.
+
+  - name: fct_order_items
+    description: One row per order line. Order-level discounts are shared across lines in proportion to line revenue.
+    columns:
+      - name: order_item_sk
+        description: Surrogate key (md5 of order_id + line_number). Primary key.
+        data_tests: [unique, not_null]
+      - name: order_sk
+        description: Order the line belongs to.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_sk
+      - name: product_sk
+        description: Product on the line.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_sk
+      - name: customer_sk
+        description: Customer who placed the order.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_sk
+      - name: order_id
+        description: Store order identifier.
+      - name: line_number
+        description: Position of the line within the order.
+      - name: ordered_at
+        description: When the order was placed.
+      - name: order_date
+        description: Date the order was placed.
+      - name: channel
+        description: Marketing channel credited with the order.
+      - name: status
+        description: Order status (completed or cancelled).
+      - name: quantity
+        description: Units on the line.
+      - name: unit_price
+        description: Price per unit charged.
+      - name: line_revenue
+        description: quantity × unit_price, before discounts.
+      - name: line_discount
+        description: This line's share of the order discount.
+      - name: line_net_revenue
+        description: Line revenue after its share of the order discount.
+      - name: line_cogs
+        description: quantity × unit cost.
+      - name: line_refund_amount
+        description: Amount refunded for this line (0 if none).
+
+  - name: fct_orders
+    description: One row per order (completed and cancelled), with revenue, costs and gross profit before ad spend.
+    columns:
+      - name: order_sk
+        description: Surrogate key (md5 of order_id). Primary key.
+        data_tests: [unique, not_null]
+      - name: customer_sk
+        description: Customer who placed the order.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customers')
+                field: customer_sk
+      - name: order_id
+        description: Store order identifier.
+        data_tests: [unique, not_null]
+      - name: ordered_at
+        description: When the order was placed.
+      - name: order_date
+        description: Date the order was placed.
+      - name: channel
+        description: Marketing channel credited with the order (meta, google, organic, email).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['meta', 'google', 'organic', 'email']
+      - name: status
+        description: Order status.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['completed', 'cancelled']
+      - name: currency_code
+        description: Currency of all amounts.
+      - name: item_count
+        description: Total units in the order.
+      - name: gross_revenue
+        description: Sum of line revenue before discounts.
+      - name: discount_amount
+        description: Order-level discount.
+      - name: net_revenue
+        description: Gross revenue minus discount.
+      - name: cogs
+        description: Total cost of goods sold.
+      - name: shipping_charged
+        description: Shipping fee charged to the customer.
+      - name: shipping_cost
+        description: Shipping cost paid to the carrier.
+      - name: refund_amount
+        description: Total refunded on the order.
+      - name: gross_profit
+        description: Net revenue + shipping charged − cogs − shipping cost − refunds. Excludes ad spend.
+      - name: is_first_order
+        description: True for a customer's first completed order.
+
+  - name: fct_ad_spend_daily
+    description: One row per day, ad channel and campaign.
+    columns:
+      - name: ad_spend_sk
+        description: Surrogate key (md5 of date + channel + campaign). Primary key.
+        data_tests: [unique, not_null]
+      - name: spend_date
+        description: Day of the spend.
+      - name: channel
+        description: Ad platform (meta or google).
+      - name: campaign
+        description: Campaign name.
+      - name: spend
+        description: Amount spent in USD.
+      - name: impressions
+        description: Impressions served.
+      - name: clicks
+        description: Clicks.
+      - name: click_through_rate
+        description: clicks ÷ impressions.
+
+  - name: mart_daily_kpis
+    description: One row per day — the numbers a founder checks every morning. Completed orders only.
+    columns:
+      - name: kpi_date
+        description: The day. Primary key.
+        data_tests: [unique, not_null]
+      - name: orders
+        description: Completed orders placed that day.
+      - name: customers
+        description: Distinct customers who ordered that day.
+      - name: new_customers
+        description: Customers whose first completed order was that day.
+      - name: net_revenue
+        description: Net revenue in USD.
+      - name: gross_profit
+        description: Gross profit before ad spend.
+      - name: ad_spend
+        description: Total paid-media spend.
+      - name: contribution_profit
+        description: Gross profit minus ad spend — what the day actually earned.
+      - name: revenue_per_ad_dollar
+        description: Net revenue ÷ ad spend (all revenue, not only paid channels).
+      - name: average_order_value
+        description: Net revenue ÷ orders.
+
+  - name: mart_product_profit
+    description: >
+      Profit per product per month after product cost, refunds, shipping and a share of ad spend.
+      Each order's net shipping cost is shared across its lines by revenue. Each month's ad spend is shared
+      across products by their net revenue from paid channels (meta, google).
+    columns:
+      - name: product_month_sk
+        description: Surrogate key (md5 of month + product_sk). Primary key.
+        data_tests: [unique, not_null]
+      - name: month
+        description: First day of the month.
+      - name: product_sk
+        description: Product.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_sk
+      - name: product_name
+        description: Product name.
+      - name: category
+        description: Product category.
+      - name: units_sold
+        description: Units sold in completed orders.
+      - name: net_revenue
+        description: Net revenue after discounts.
+      - name: cogs
+        description: Cost of goods sold.
+      - name: refunds
+        description: Refunds issued for this product.
+      - name: shipping_cost
+        description: Allocated net shipping cost (carrier cost minus shipping charged).
+      - name: allocated_ad_spend
+        description: Allocated share of the month's ad spend.
+      - name: net_profit
+        description: Net revenue − cogs − refunds − shipping − allocated ad spend.
+      - name: net_margin
+        description: Net profit ÷ net revenue.
+
+  - name: mart_channel_performance
+    description: One row per month and marketing channel — revenue, profit and return on ad spend.
+    columns:
+      - name: channel_month_sk
+        description: Surrogate key (md5 of month + channel). Primary key.
+        data_tests: [unique, not_null]
+      - name: month
+        description: First day of the month.
+      - name: channel
+        description: Marketing channel.
+      - name: is_paid_channel
+        description: True for meta and google.
+      - name: orders
+        description: Completed orders.
+      - name: new_customers
+        description: First-time customers acquired.
+      - name: net_revenue
+        description: Net revenue in USD.
+      - name: gross_profit
+        description: Gross profit before ad spend.
+      - name: ad_spend
+        description: Ad spend on this channel (0 for organic and email).
+      - name: profit_after_ads
+        description: Gross profit minus ad spend.
+      - name: revenue_per_ad_dollar
+        description: Net revenue ÷ ad spend (paid channels only).
+      - name: profit_per_ad_dollar
+        description: Profit after ads ÷ ad spend (paid channels only).
+      - name: cost_per_new_customer
+        description: Ad spend ÷ new customers (paid channels only).

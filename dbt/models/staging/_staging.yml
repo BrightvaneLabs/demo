@@ -1,0 +1,181 @@
+version: 2
+
+# Staging = rename, cast, deduplicate. No business logic.
+
+models:
+  - name: stg_store__customers
+    description: One row per customer, typed and deduplicated.
+    columns:
+      - name: customer_hash
+        description: SHA-256 hash of the customer identifier, applied at source. Primary key.
+        data_tests: [unique, not_null]
+      - name: signed_up_at
+        description: When the customer created their account.
+        data_tests: [not_null]
+      - name: country_code
+        description: ISO 3166-1 alpha-2 country code of the customer.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['US', 'GB', 'CA']
+      - name: acquisition_channel
+        description: Channel that brought the customer in (meta, google, organic, email).
+      - name: loaded_at
+        description: When the row was loaded into the warehouse.
+
+  - name: stg_store__orders
+    description: One row per order — re-delivered duplicates removed (latest extract wins), channel labels standardised.
+    columns:
+      - name: order_id
+        description: Store order identifier. Primary key.
+        data_tests: [unique, not_null]
+      - name: customer_hash
+        description: Hashed customer identifier.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_store__customers')
+                field: customer_hash
+      - name: ordered_at
+        description: When the order was placed.
+        data_tests: [not_null]
+      - name: channel
+        description: Marketing channel credited with the order.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['meta', 'google', 'organic', 'email']
+      - name: status
+        description: Order status.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['completed', 'cancelled']
+      - name: currency_code
+        description: ISO 4217 currency of all amounts on the order.
+      - name: discount_amount
+        description: Order-level discount, in currency.
+        data_tests:
+          - null_rate_below:
+              arguments:
+                threshold: 0.02
+      - name: shipping_charged
+        description: Shipping fee charged to the customer.
+      - name: shipping_cost
+        description: Shipping cost paid by Halden to the carrier.
+        data_tests:
+          - null_rate_below:
+              arguments:
+                threshold: 0.02
+      - name: extracted_at
+        description: When the source system exported this version of the order.
+      - name: loaded_at
+        description: When the row was loaded into the warehouse.
+
+  - name: stg_store__order_items
+    description: One row per order line.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [order_id, line_number]
+    columns:
+      - name: order_id
+        description: Order the line belongs to.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_store__orders')
+                field: order_id
+      - name: line_number
+        description: Position of the line within the order (1, 2, 3…).
+        data_tests: [not_null]
+      - name: product_id
+        description: Product on the line.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_store__products')
+                field: product_id
+      - name: quantity
+        description: Units ordered.
+        data_tests: [not_null]
+      - name: unit_price
+        description: Price per unit actually charged (before order-level discounts).
+        data_tests: [not_null]
+      - name: loaded_at
+        description: When the row was loaded into the warehouse.
+
+  - name: stg_store__refunds
+    description: One row per refunded order line.
+    columns:
+      - name: refund_id
+        description: Refund identifier. Primary key.
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: Order the refund belongs to.
+        data_tests: [not_null]
+      - name: line_number
+        description: Order line that was refunded.
+      - name: product_id
+        description: Product that was refunded.
+      - name: refunded_at
+        description: When the refund was issued.
+      - name: refund_amount
+        description: Amount returned to the customer.
+        data_tests: [not_null]
+      - name: refund_reason
+        description: Reason given for the refund.
+      - name: loaded_at
+        description: When the row was loaded into the warehouse.
+
+  - name: stg_store__products
+    description: One row per product.
+    columns:
+      - name: product_id
+        description: Product identifier. Primary key.
+        data_tests: [unique, not_null]
+      - name: product_name
+        description: Product name, whitespace trimmed.
+        data_tests: [not_null]
+      - name: category
+        description: Product category.
+      - name: list_price
+        description: Standard selling price.
+      - name: unit_cost
+        description: What one unit costs Halden to buy or make.
+        data_tests: [not_null]
+      - name: launched_on
+        description: Date the product went on sale.
+      - name: loaded_at
+        description: When the row was loaded into the warehouse.
+
+  - name: stg_ads__daily_spend
+    description: One row per day, channel and campaign of paid-media spend.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [spend_date, channel, campaign]
+    columns:
+      - name: spend_date
+        description: Day the spend occurred.
+        data_tests: [not_null]
+      - name: channel
+        description: Ad platform.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['meta', 'google']
+      - name: campaign
+        description: Campaign name.
+      - name: spend
+        description: Amount spent, in USD.
+        data_tests: [not_null]
+      - name: impressions
+        description: Ad impressions served.
+      - name: clicks
+        description: Clicks on ads.
+      - name: loaded_at
+        description: When the row was loaded into the warehouse.

@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.pytest_cache/
+data/
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+eval/report-dry-run.md
+eval/report-dry-run.json
+dbt/.user.yml
+.DS_Store
