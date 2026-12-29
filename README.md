@@ -50,7 +50,7 @@
 **You need:** [uv](https://docs.astral.sh/uv/) (it installs the right Python and every dependency). macOS, Linux or Windows (WSL).
 
 ```bash
-git clone https://github.com/BrightvaneLabs/demo.git halden-demo   # once published; or download this folder
+git clone https://github.com/BrightvaneLabs/demo.git halden-demo
 cd halden-demo
 uv sync                 # install dependencies (first time only)
 make all                # build everything
